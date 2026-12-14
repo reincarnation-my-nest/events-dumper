@@ -3,32 +3,57 @@ import * as path from "path";
 import { DtsParser } from "./parser/dts-parser";
 import { CodeGenerator } from "./generator/code-generator";
 
-const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
-const DTS_PATH = path.join(PROJECT_ROOT, "node_modules", "@minecraft", "server", "index.d.ts");
-const OUTPUT_PATH = path.join(PROJECT_ROOT, "src", "modular-system", "events", "generated-events.ts");
+function resolveProjectRoot(): string {
+    if (fs.existsSync(path.join(process.cwd(), "node_modules", "@minecraft", "server"))) {
+        return process.cwd();
+    }
+    return path.resolve(__dirname, "..", "..");
+}
+
+function getServerApiVersion(projectRoot: string): string {
+    const pkgPath = path.join(projectRoot, "node_modules", "@minecraft", "server", "package.json");
+    if (!fs.existsSync(pkgPath)) return "unknown";
+
+    try {
+        const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
+        return pkg.version ?? "unknown";
+    } catch {
+        return "unknown";
+    }
+}
 
 function runDumper(): void {
-    if (!fs.existsSync(DTS_PATH)) {
-        console.error(`[EventsDumper] Error: file not found at ${DTS_PATH}`);
+    const projectRoot = resolveProjectRoot();
+    const dtsPath = path.join(projectRoot, "node_modules", "@minecraft", "server", "index.d.ts");
+
+    const customOutArg = process.argv[2];
+    const outputPath = customOutArg
+        ? path.resolve(process.cwd(), customOutArg)
+        : path.join(projectRoot, "src", "modular-system", "events", "generated-events.ts");
+
+    if (!fs.existsSync(dtsPath)) {
+        console.error(`[EventsDumper] Error: @minecraft/server definitions not found at ${dtsPath}`);
         process.exit(1);
     }
 
-    const dtsContent = fs.readFileSync(DTS_PATH, "utf-8");
+    const apiVersion = getServerApiVersion(projectRoot);
+    const dtsContent = fs.readFileSync(dtsPath, "utf-8");
 
     const parser = new DtsParser();
     const dumpResult = parser.parse(dtsContent);
 
-    const generatedCode = CodeGenerator.generate(dumpResult);
+    const generatedCode = CodeGenerator.generate(dumpResult, apiVersion);
 
-    const outputDir = path.dirname(OUTPUT_PATH);
+    const outputDir = path.dirname(outputPath);
     if (!fs.existsSync(outputDir)) {
         fs.mkdirSync(outputDir, { recursive: true });
     }
 
-    fs.writeFileSync(OUTPUT_PATH, generatedCode, "utf-8");
+    fs.writeFileSync(outputPath, generatedCode, "utf-8");
 
-    console.log(`[EventsDumper] Done! Wrappers: ${dumpResult.eventClasses.length}, Events: ${dumpResult.registryEntries.length}`);
-    console.log(`[EventsDumper] Saved to: ${OUTPUT_PATH}`);
+    console.log(`[EventsDumper] Target API: @minecraft/server@${apiVersion}`);
+    console.log(`[EventsDumper] Generated ${dumpResult.eventClasses.length} wrapper classes and ${new Set(dumpResult.registryEntries.map(e => e.eventName)).size} unique events.`);
+    console.log(`[EventsDumper] Saved to: ${outputPath}`);
 }
 
 runDumper();

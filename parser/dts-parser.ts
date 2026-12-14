@@ -2,11 +2,9 @@ import * as ts from "typescript";
 import { DumpResult, EventField, EventRegistryEntry, ParsedClass } from "../types/dumper.types";
 import { TypeResolver } from "./type-resolver";
 
-const REGISTRY_CLASSES: Record<string, { source: "world" | "system"; timing: "before" | "after" }> = {
+const REGISTRY_CLASSES: Record<string, { source: "world"; timing: "before" | "after" }> = {
     WorldBeforeEvents: { source: "world", timing: "before" },
-    WorldAfterEvents: { source: "world", timing: "after" },
-    SystemBeforeEvents: { source: "system", timing: "before" },
-    SystemAfterEvents: { source: "system", timing: "after" }
+    WorldAfterEvents: { source: "world", timing: "after" }
 };
 
 export class DtsParser {
@@ -45,10 +43,8 @@ export class DtsParser {
             });
         });
 
-        const resolvedEventClasses = this.buildResolvedEventClasses();
-
         return {
-            eventClasses: resolvedEventClasses,
+            eventClasses: this.buildResolvedEventClasses(),
             registryEntries: this.registryEntries
         };
     }
@@ -92,7 +88,7 @@ export class DtsParser {
     private extractRegistryEntries(
         node: ts.ClassDeclaration,
         sf: ts.SourceFile,
-        source: "world" | "system",
+        source: "world",
         timing: "before" | "after"
     ): void {
         for (const member of node.members) {
@@ -118,23 +114,16 @@ export class DtsParser {
             this.registryEntries.map((entry) => entry.eventClassName)
         );
 
-        for (const className of this.classMap.keys()) {
-            if (className.endsWith("Event") && !className.endsWith("Signal")) {
-                targetClassNames.add(className);
-            }
-        }
-
         const result: ParsedClass[] = [];
 
         for (const className of Array.from(targetClassNames).sort()) {
             const parsed = this.classMap.get(className);
             if (!parsed) continue;
 
-            const mergedFields = this.collectInheritedFields(className);
             result.push({
                 name: parsed.name,
                 parentName: parsed.parentName,
-                fields: mergedFields
+                fields: this.collectInheritedFields(className)
             });
         }
 
