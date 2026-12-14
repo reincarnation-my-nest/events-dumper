@@ -1,6 +1,6 @@
 {
   "name": "@astro-mc/events-dumper",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "TypeScript AST event wrapper generator for Minecraft Bedrock Script API",
   "main": "dist/index.js",
   "bin": {
