@@ -5,10 +5,20 @@ import { DtsParser } from "./parser/dts-parser";
 import { CodeGenerator } from "./generator/code-generator";
 
 function resolveProjectRoot(): string {
-    if (fs.existsSync(path.join(process.cwd(), "node_modules", "@minecraft", "server"))) {
-        return process.cwd();
+    let currentDir = process.cwd();
+
+    while (true) {
+        if (fs.existsSync(path.join(currentDir, "node_modules", "@minecraft", "server"))) {
+            return currentDir;
+        }
+        const parentDir = path.dirname(currentDir);
+        if (parentDir === currentDir) {
+            break;
+        }
+        currentDir = parentDir;
     }
-    return path.resolve(__dirname, "..", "..");
+
+    return process.cwd();
 }
 
 function getServerApiVersion(projectRoot: string): string {

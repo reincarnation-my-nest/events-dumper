@@ -33,19 +33,28 @@ export class DtsParser {
                 return;
             }
 
+            const isExported = Boolean(
+                node.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.ExportKeyword)
+            );
             const parentName = this.extractParentClassName(node, sourceFile);
             const fields = this.extractClassFields(node, sourceFile);
 
             this.classMap.set(className, {
                 name: className,
                 parentName,
+                isExported,
                 fields
             });
         });
 
+        const validRegistryEntries = this.registryEntries.filter((entry) => {
+            const parsed = this.classMap.get(entry.eventClassName);
+            return Boolean(parsed && parsed.isExported);
+        });
+
         return {
-            eventClasses: this.buildResolvedEventClasses(),
-            registryEntries: this.registryEntries
+            eventClasses: this.buildResolvedEventClasses(validRegistryEntries),
+            registryEntries: validRegistryEntries
         };
     }
 
@@ -109,20 +118,21 @@ export class DtsParser {
         }
     }
 
-    private buildResolvedEventClasses(): ParsedClass[] {
+    private buildResolvedEventClasses(entries: EventRegistryEntry[]): ParsedClass[] {
         const targetClassNames = new Set<string>(
-            this.registryEntries.map((entry) => entry.eventClassName)
+            entries.map((entry) => entry.eventClassName)
         );
 
         const result: ParsedClass[] = [];
 
         for (const className of Array.from(targetClassNames).sort()) {
             const parsed = this.classMap.get(className);
-            if (!parsed) continue;
+            if (!parsed || !parsed.isExported) continue;
 
             result.push({
                 name: parsed.name,
                 parentName: parsed.parentName,
+                isExported: parsed.isExported,
                 fields: this.collectInheritedFields(className)
             });
         }

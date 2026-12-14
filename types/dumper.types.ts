@@ -8,13 +8,14 @@ export interface EventField {
 export interface ParsedClass {
     name: string;
     parentName?: string;
+    isExported: boolean;
     fields: EventField[];
 }
 
 export interface EventRegistryEntry {
     eventName: string;
     eventClassName: string;
-    source: "world" | "system";
+    source: "world";
     timing: "before" | "after";
 }
 
